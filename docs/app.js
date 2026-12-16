@@ -10,6 +10,8 @@ const CATS = {
 const ALL = (window.QB || []).filter(q => CATS[q.c] && q.a && q.a.length === 4);
 const BY_ID = {}; ALL.forEach(q => BY_ID[q.id] = q);
 const BY_CAT = {}; ALL.forEach(q => (BY_CAT[q.c] = BY_CAT[q.c] || []).push(q));
+// תחום בלי שאלות לא מוצג בכלל (לא בבחירת תחומים, לא בסטטיסטיקה ולא במבחנים)
+Object.keys(CATS).forEach(c => { if (!BY_CAT[c] || !BY_CAT[c].length) delete CATS[c]; });
 const LEVEL_SIZE = 10, EXAM_SIZE = 20, BLOCK = 5, PASS_LEVEL = 6, PASS_EXAM = 0.7;
 const RANKS = [[0, 'טירון/ית'], [300, 'סקרן/ית'], [800, 'חובב/ת טריוויה'], [1600, 'ידען/ית'], [3000, 'מלומד/ת'], [5000, 'מומחה/ית'], [8000, 'פרופסור'], [12000, 'גאון/ית'], [18000, 'אנציקלופדיה מהלכת']];
 const PRESETS = [
@@ -20,6 +22,8 @@ const PRESETS = [
   { k: 'media', name: 'עיתונות וקריאה', desc: 'עיתונות ואתיקה, הבנת הנקרא, תרבות', cats: ['journalism', 'reading', 'culture'] },
   { k: 'sci', name: 'מדע וספורט', desc: 'כימיה, ספורט, היסטוריה עולמית', cats: ['chemistry', 'sports', 'history_world'] }
 ];
+PRESETS.forEach(p => p.cats = p.cats.filter(c => CATS[c]));
+for (let i = PRESETS.length - 1; i >= 0; i--) if (PRESETS[i].cats.length < 2) PRESETS.splice(i, 1);
 const ACH = [
   ['first', 'צעד ראשון', 'סיימת שלב ראשון'], ['star3', 'מושלם!', '3 כוכבים בשלב'], ['lvl10', 'מטפס/ת', 'עברת 10 שלבים'], ['lvl30', 'הר אוורסט', 'עברת 30 שלבים'],
   ['exam1', 'עברת מבחן', 'עברת מבחן שלב ראשון'], ['examP', 'ציון 100', 'מבחן בלי אף טעות'], ['s3', 'בוער/ת', 'רצף של 3 ימים'], ['s7', 'שבוע שלם', 'רצף של 7 ימים'],
@@ -292,7 +296,7 @@ afterRender.quiz = () => {
   const l5 = $('#l50'); if (l5) l5.onclick = () => { S.coins -= 20; RUN.used50 = true; RUN.hidden = shuffle([1, 2, 3]).slice(0, 2); save(); render(); };
   const ls = $('#lSkip'); if (ls) ls.onclick = () => {
     const used = new Set(RUN.ids), q = BY_ID[RUN.ids[RUN.i]];
-    const alt = pickQuestion(q.c, q.d, used) || pickQuestion(Object.keys(CATS)[Math.floor(Math.random() * 17)], q.d, used);
+    const alt = pickQuestion(q.c, q.d, used) || pickQuestion(Object.keys(CATS)[Math.floor(Math.random() * Object.keys(CATS).length)], q.d, used);
     if (!alt) return toast('אין שאלה חלופית');
     S.coins -= 40; RUN.ids[RUN.i] = alt.id; RUN.hidden = null; save(); render();
   };
@@ -481,7 +485,7 @@ function dailyIds() {
   // אותן 10 שאלות לכל היום (נבחרות לפי התאריך), מתחומים שונים
   let h = 0; for (const ch of today()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const r = () => { h = (h * 1103515245 + 12345) >>> 0; return h / 4294967296; };
-  const cats = Object.keys(CATS).filter(c => c !== 'reading').sort(() => r() - .5).slice(0, 10);
+  const cats = Object.keys(CATS).filter(c => c !== 'reading').sort(() => r() - .5).slice(0, 10).sort();
   return cats.map(c => { const pool = BY_CAT[c].filter(q => q.d >= 2) ; const p = pool.length ? pool : BY_CAT[c]; return p[Math.floor(r() * p.length)].id; });
 }
 function viewDaily() {
