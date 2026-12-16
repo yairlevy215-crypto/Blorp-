@@ -144,6 +144,31 @@ function buildSet({ size, level, cats = Object.keys(CATS), mistakesMax = 3, diff
   return shuffle(out);
 }
 
+// ערבוב מלא: כל זוג שלבים (1–2, 3–4, ...) מכסה את כל התחומים, ובכל שלב כל שאלה מתחום אחר.
+// כל מבחן מכסה את כל התחומים.
+function buildMixed({ size, level, covered = [], mistakesMax = 2 }) {
+  const all = Object.keys(CATS), used = new Set(), out = [], inLevel = new Set();
+  let queue = shuffle(all.filter(c => !covered.includes(c)));
+  const w = diffWeights(level);
+  // טעויות מהעבר — רק מתחומים שעדיין צריך לכסות, כדי לא לפגוע בפיזור
+  Object.entries(S.mistakes).filter(([id]) => BY_ID[id]).sort((a, b) => a[1].at - b[1].at).forEach(([id]) => {
+    const c = BY_ID[id].c;
+    if (out.length < mistakesMax && queue.includes(c) && !inLevel.has(c)) { out.push(id); used.add(id); inLevel.add(c); queue = queue.filter(x => x !== c); }
+  });
+  const take = c => { const q = pickQuestion(c, pickDiff(w), used); if (q) { out.push(q.id); used.add(q.id); inLevel.add(c); } return !!q; };
+  while (out.length < size && queue.length) take(queue.shift());
+  let extra = shuffle(all.filter(c => !inLevel.has(c) && c !== 'reading'));
+  while (out.length < size && extra.length) take(extra.shift());
+  let guard = 0;
+  while (out.length < size && guard++ < 50) take(all[Math.floor(Math.random() * all.length)]);
+  return shuffle(out);
+}
+function levelCovered(n) {
+  // בשלב זוגי — משלימים את התחומים שלא הופיעו בשלב שלפניו
+  if (n % 2 === 0 && S.levels[n - 1]) return [...new Set(S.levels[n - 1].ids.map(id => BY_ID[id] && BY_ID[id].c).filter(Boolean))];
+  return [];
+}
+
 // ---------- ניווט ----------
 let route = 'map', RUN = null;
 function go(r) {
@@ -249,11 +274,11 @@ function startRun(opts) {
 function startLevel(n, mode) {
   let ids;
   if (mode === 'replay' && S.levels[n]) ids = S.levels[n].ids.filter(id => BY_ID[id]);
-  else { ids = buildSet({ size: LEVEL_SIZE, level: n }); }
+  else { ids = buildMixed({ size: LEVEL_SIZE, level: n, covered: levelCovered(n) }); }
   startRun({ type: 'level', n, ids, title: `שלב ${n}`, replay: mode === 'replay' });
 }
 function startExam(e) {
-  const ids = buildSet({ size: EXAM_SIZE, level: e * BLOCK + 2, mistakesMax: 5 });
+  const ids = buildMixed({ size: EXAM_SIZE, level: e * BLOCK + 2, mistakesMax: 3 });
   startRun({ type: 'exam', n: e, ids, title: `מבחן ${e}`, feedback: false, lifelines: false });
 }
 
